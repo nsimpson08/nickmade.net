@@ -35,6 +35,7 @@
 // Storage (the QUEUE namespace): library         JSON array of site-added discs, newest first
 //                                library:hidden  JSON array of discs.js ids removed on the site
 //                                library:picks   { on: [title keys], off: [title keys] } picks changed on the site
+import { imdbSuggestions } from "./imdb.js";
 import { aiRun } from "./aimeter.js"; // (every AI call is metered: aimeter.js)
 
 const ITEMS = "library";
@@ -91,10 +92,8 @@ async function search(request, url, env, cors, h) {
   if (!h.isAdmin(request, env)) return h.json({ error: "Unauthorized" }, 401, cors);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 60);
   if (q.length < 2) return h.json({ results: [] }, 200, cors);
-  const res = await fetch("https://v3.sg.media-imdb.com/suggestion/x/" + encodeURIComponent(q.toLowerCase()) + ".json", {
-    cf: { cacheTtl: 3600, cacheEverything: true },
-  });
-  const data = await res.json();
+  let data;
+  try { data = await imdbSuggestions(q); } catch (e) { console.log(e.message); return h.json({ error: "IMDb didn't answer.", limited: true }, 503, cors); }
   const results = (data.d || [])
     .filter((r) => /^tt\d+$/.test(r.id) && SEARCH_TYPES.has(r.qid))
     .slice(0, 8)
@@ -808,8 +807,7 @@ function caseShows(caseName, digits) {
 async function imdbSuggest(q) {
   q = String(q || "").trim().slice(0, 60);
   if (q.length < 2) return [];
-  const res = await fetch("https://v3.sg.media-imdb.com/suggestion/x/" + encodeURIComponent(q.toLowerCase()) + ".json", { cf: { cacheTtl: 3600, cacheEverything: true } });
-  const data = await res.json();
+  const data = await imdbSuggestions(q);
   return (data.d || []).filter((r) => /^tt\d+$/.test(r.id) && SEARCH_TYPES.has(r.qid))
     .map((r) => ({ id: r.id, title: r.l, year: r.y || null, image: r.i ? r.i.imageUrl : null, series: /^tv(Series|MiniSeries)$/.test(r.qid) })).slice(0, 8);
 }

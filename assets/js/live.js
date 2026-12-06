@@ -1161,6 +1161,27 @@
     (ADMIN ? submit : nameInput).focus();
   }
 
+  // IMDb asked from this browser, when the server can't get through (IMDb turns Cloudflare away now and then: the
+  // server says 503 { limited }; Nick, 2026-12-05). IMDb's older suggestions address loads as a script
+  // ("imdb$<words>({...})"), which needs no permission from IMDb, unlike fetch. -> { results } like the server's.
+  function imdbFromBrowser(q, types, extra) {
+    var slug = String(q).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().slice(0, 60).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!slug) return Promise.resolve({ results: [] });
+    return new Promise(function (done) {
+      var name = "imdb$" + slug, s = document.createElement("script"), t;
+      var end = function (d) { clearTimeout(t); try { delete window[name]; } catch (e) { window[name] = undefined; } s.remove(); done(d); };
+      window[name] = function (data) {
+        end({ results: (data && data.d || []).filter(function (r) { return /^tt\d+$/.test(r.id) && types.indexOf(r.qid) >= 0; }).slice(0, 8).map(function (r) {
+          var o = { id: r.id, title: r.l, year: r.y || null, stars: r.s || "", image: Array.isArray(r.i) ? r.i[0] : r.i && r.i.imageUrl || null };
+          return extra ? extra(o, r) : o;
+        }) });
+      };
+      t = setTimeout(function () { end({ results: [] }); }, 8000);
+      s.onerror = function () { end({ results: [] }); };
+      s.src = "https://sg.media-imdb.com/suggests/" + slug[0] + "/" + slug + ".json";
+      document.head.appendChild(s);
+    });
+  }
   movie.addEventListener("input", function () {
     chosen = null;
     hidePreview();
@@ -1172,7 +1193,8 @@
     timer = setTimeout(function () {
       var mine = ++seq;
       fetch(API + "/search?kind=" + KIND + "&q=" + encodeURIComponent(q))
-        .then(function (r) { return r.json(); })
+        .then(function (r) { return r.status === 503 ? imdbFromBrowser(q, KIND === "game" ? ["videoGame"] : ["movie", "tvMovie", "video"]) : r.json(); },
+          function () { return imdbFromBrowser(q, KIND === "game" ? ["videoGame"] : ["movie", "tvMovie", "video"]); })
         .then(function (data) {
           if (mine !== seq) return;
           results = data.results || [];
@@ -1213,9 +1235,9 @@
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(watching
-        ? { page: PAGE, imdbId: chosen.id, date: dateInput.value, rating: rating, poster: pickedPoster(), review: reviewInput.value.trim(), watchedWith: PAGE === "movies" ? withValue() : undefined,
+        ? { page: PAGE, imdbId: chosen.id, found: chosen.title ? { title: chosen.title, year: chosen.year, image: chosen.image } : undefined, date: dateInput.value, rating: rating, poster: pickedPoster(), review: reviewInput.value.trim(), watchedWith: PAGE === "movies" ? withValue() : undefined,
             where: PAGE === "movies" ? whereValue() : undefined, watch: PAGE === "movies" ? watchValue() : undefined }
-        : { page: PAGE, imdbId: chosen.id, name: ADMIN ? "" : nameInput.value.trim(), visitorId: VID, poster: pickedPoster(),
+        : { page: PAGE, imdbId: chosen.id, found: ADMIN && chosen.title ? { title: chosen.title, year: chosen.year, image: chosen.image } : undefined, name: ADMIN ? "" : nameInput.value.trim(), visitorId: VID, poster: pickedPoster(),
             comment: ADMIN ? "" : commentInput.value.trim(), commentPrivate: !ADMIN && commentPrivate() }),
     })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })

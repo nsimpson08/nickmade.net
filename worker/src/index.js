@@ -1,4 +1,5 @@
 import { golfRoute } from "./golf.js";
+import { imdbSuggestions } from "./imdb.js";
 import { musicRoute, MUSIC_SCOPES } from "./music.js";
 import { votesRoute } from "./votes.js";
 import { libraryRoute } from "./library.js";
@@ -386,10 +387,9 @@ async function queueState(env, page) {
 async function search(url, cors, ctx) {
   const q = (url.searchParams.get("q") || "").trim().slice(0, 60);
   if (q.length < 2) return json({ results: [] }, 200, cors);
-  const res = await fetch("https://v3.sg.media-imdb.com/suggestion/x/" + encodeURIComponent(q.toLowerCase()) + ".json", {
-    cf: { cacheTtl: 3600, cacheEverything: true },
-  });
-  const data = await res.json();
+  // (IMDb can turn Cloudflare away: then 503 { limited }, and the page asks IMDb itself; Nick, 2026-12-05)
+  let data;
+  try { data = await imdbSuggestions(q); } catch (e) { console.log(e.message); return json({ error: "IMDb didn't answer.", limited: true }, 503, cors); }
   const types = url.searchParams.get("kind") === "game" ? GAME_TYPES : MOVIE_TYPES;
   const results = (data.d || [])
     .filter((r) => /^tt\d+$/.test(r.id) && types.has(r.qid))
@@ -496,7 +496,8 @@ async function addToQueue(request, env, cors) {
   if (state.items.some((it) => it.imdbId === imdbId)) return json({ error: "That one's already in the queue." }, 409, cors);
 
   // visitors' suggestions get the official poster; fan art is only looked up for Nick's own picks
-  const movie = await lookupMovie(imdbId, noun, { fanArt: owner, poster: owner ? cleanPoster(body.poster) : null });
+  const movie = await lookupMovie(imdbId, noun, { fanArt: owner, poster: owner ? cleanPoster(body.poster) : null })
+    .catch((e) => { if (owner && pickedFound(imdbId, body.found)) return pickedFound(imdbId, body.found, cleanPoster(body.poster)); throw e; });
   if (!movie) return json({ error: "Couldn't find that " + noun + "." }, 404, cors);
   if (state.owner.some((t) => normalize(t) === normalize(movie.title))) return json({ error: "That one's already in the queue." }, 409, cors);
 
@@ -529,8 +530,7 @@ async function addToQueue(request, env, cors) {
 // fanArt: false skips that search and always uses the official poster (visitors' queue suggestions).
 // poster: one Nick picked in the dialog ({ image, credit }, checked by cleanPoster), used instead of searching.
 async function lookupMovie(imdbId, kind, { fanArt = true, poster = null } = {}) {
-  const res = await fetch("https://v3.sg.media-imdb.com/suggestion/x/" + imdbId + ".json");
-  const data = await res.json();
+  const data = await imdbSuggestions(imdbId);
   const movie = (data.d || []).find((r) => r.id === imdbId);
   if (!movie || !(kind === "game" ? GAME_TYPES : MOVIE_TYPES).has(movie.qid)) return null;
   if (poster) return { imdbId, title: movie.l, year: movie.y || null, image: poster.image, credit: poster.credit };
@@ -542,6 +542,18 @@ async function lookupMovie(imdbId, kind, { fanArt = true, poster = null } = {}) 
     image: art ? art.image : movie.i ? movie.i.imageUrl : null,
     credit: art ? { artist: art.artist, url: art.url } : { label: "Official poster", artist: "" },
   };
+}
+
+// what Nick picked in the dropdown ({ title, year, image }, as IMDb gave it), used only when IMDb won't answer the
+// server at that moment (Nick's own saves; Nick, 2026-12-05): the official poster, or the one he chose
+function pickedFound(imdbId, f, poster) {
+  if (!f || typeof f !== "object") return null;
+  const title = String(f.title || "").trim().slice(0, 200), year = /^\d{4}$/.test(String(f.year || "")) ? +f.year : null;
+  if (!title) return null;
+  let image = null;
+  try { const u = new URL(String(f.image || "")); if (u.protocol === "https:" && u.hostname === "m.media-amazon.com") image = u.href; } catch (e) {}
+  if (poster) return { imdbId, title, year, image: poster.image, credit: poster.credit };
+  return { imdbId, title, year, image, credit: { label: "Official poster", artist: "" } };
 }
 
 // Search alternativemovieposters.com for "<Title> by <Artist>" and use the first exact title match.
@@ -802,7 +814,8 @@ async function addWatched(request, env, cors, ctx) {
   if (bad) return json({ error: bad }, 400, cors);
   const rating = toRating(body.rating);
 
-  const movie = await lookupMovie(imdbId, noun, { poster: cleanPoster(body.poster) });
+  const movie = await lookupMovie(imdbId, noun, { poster: cleanPoster(body.poster) })
+    .catch((e) => { if (pickedFound(imdbId, body.found)) return pickedFound(imdbId, body.found, cleanPoster(body.poster)); throw e; });
   if (!movie) return json({ error: "Couldn't find that " + noun + "." }, 404, cors);
   const item = { ...movie, id: imdbId + "-" + date, date, rating, createdAt: new Date().toISOString() };
   const review = cleanReview(body.review);
@@ -1082,8 +1095,7 @@ async function xboxStoreInfo(env, titleId, name) {
 // Release year of a video game on IMDb with exactly this title, as "YYYY"
 async function imdbGameYear(name) {
   try {
-    const res = await fetch("https://v3.sg.media-imdb.com/suggestion/x/" + encodeURIComponent(name.toLowerCase().slice(0, 60)) + ".json");
-    const data = await res.json();
+    const data = await imdbSuggestions(name);
     const hit = (data.d || []).find((r) => GAME_TYPES.has(r.qid) && normalize(r.l) === normalize(name) && r.y);
     return hit ? String(hit.y) : null;
   } catch (e) {
