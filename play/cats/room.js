@@ -13,11 +13,19 @@
   "use strict";
   // Every date and time on the site is Central (America/Chicago, daylight saving included), whatever the viewer's
   // own clock says (Nick, 2026-11-07): ct() is now (or t) on Plano's clock.
-  var CT = "America/Chicago";
+  // (Nick, 2026-12-10: "the cattery has gotten extremely laggy": season() and the hats asked for the date about a dozen
+  // times a frame, each building a new Intl formatter, slow on phones and Firefox. One formatter now, and "now" is
+  // worked out at most once a second.)
+  var CT = "America/Chicago", ctFmt = null, ctNow = null, ctNowAt = 0;
   function ct(t) {
+    if (t == null) {
+      var ms = Date.now();
+      if (ctNow && ms - ctNowAt < 1000 && ms >= ctNowAt) return ctNow;
+      ctNowAt = ms; return (ctNow = ct(ms));
+    }
     var p = {};
-    new Intl.DateTimeFormat("en-US", { timeZone: CT, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-      .formatToParts(t == null ? new Date() : new Date(t)).forEach(function (x) { p[x.type] = x.value; });
+    ctFmt = ctFmt || new Intl.DateTimeFormat("en-US", { timeZone: CT, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    ctFmt.formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; });
     return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute, ymd: p.year + "-" + p.month + "-" + p.day };
   }
   var script = document.currentScript;
@@ -1373,8 +1381,8 @@
     if (sz === "winter") drawOrnaments();
   }
   // the season outside the window (when there's no storm): bats at Halloween, snow in winter, birds in spring
-  function seasonWindow(p, a, z) {
-    var sz = season();
+  function seasonWindow(p, a, z, sz) {
+    sz = sz === undefined ? season() : sz;
     if (sz === "winter") {
       if (z < WIN.z0 + 6) return "#f4f7fb"; // snow on the sill outside
       for (var k = 0; k < 3; k++) { // three layers of flakes falling, drifting
@@ -1412,11 +1420,12 @@
     if (!WINPIX.length) return;
     var storm = !!roomEvent && roomEvent.k === "storm", sun = !!roomEvent && roomEvent.k === "sunbeam";
     if (!storm && !sun) { // no event: only the season, over the usual sky
-      if (!season()) return;
+      var szNow = season(); // (once a frame, not once a pixel)
+      if (!szNow) return;
       for (var m = 0; m < WINPIX.length; m++) {
         var w = WINPIX[m];
         if (ids[w.i] !== WIN_N) continue;
-        var sc = seasonWindow(w, w.a, w.z);
+        var sc = seasonWindow(w, w.a, w.z, szNow);
         if (sc) out[w.i] = wc(sc, w.k);
       }
       return;
