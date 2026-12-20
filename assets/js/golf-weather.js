@@ -65,6 +65,18 @@
     r.overall = Math.min(r.temp, r.wind, r.rain);
     return r;
   }
+  // why an hour isn't green: each thing that kept it from it, with the line it crossed (Nick, 2026-12-20: "the exact
+  // reasons shown below as to why it's yellow or red"); keep matching rate()
+  function reasons(h) {
+    var r = h.r, out = [], to = h.dir ? " from the " + (DIRS[h.dir] || h.dir) : "";
+    if (r.temp < 2) out.push({ g: r.temp, t: h.temp >= 85 ? (r.temp ? "Hot: " + h.temp + "°F (85°F and up is yellow, 90°F red)" : "Too hot: " + h.temp + "°F (90°F and up is red)")
+      : (r.temp ? "Cool: " + h.temp + "°F (under 50°F is yellow, under 40°F red)" : "Too cold: " + h.temp + "°F (under 40°F is red)") });
+    if (r.wind < 2) out.push({ g: r.wind, t: (r.wind ? "Windy: " + h.wind + " mph" + to + " (over 10 mph is yellow, over 20 red)" : "Too windy: " + h.wind + " mph" + to + " (over 20 mph is red)") });
+    if (r.rain < 2) out.push({ g: r.rain, t: /thunder/i.test(h.sky) ? "Thunderstorms in the forecast (" + h.sky + ") make it red" + (h.rain ? ", " + h.rain + "% rain" : "")
+      : r.rain ? "Rain: " + h.rain + "% chance (over 20% is yellow, over 40% red)" : "Rain likely: " + h.rain + "% chance (over 40% is red)" });
+    out.sort(function (a, b) { return a.g - b.g; });
+    return out;
+  }
   function best(hours) {
     var top = null;
     for (var i = 0; i < hours.length; i++) {
@@ -421,7 +433,7 @@
           var x = d.hours.filter(function (y) { return y.hour === h; })[0];
           var inBest = d.best && h >= d.best.start && h < d.best.end;
           var hs = state.course && state.holes.length && x && x.wind > WIND_MATTERS ? split(state.holes, x.dir) : null;
-          cells.push(x ? '<span class="gw-h g' + x.r.overall + (inBest ? " in" : "") + '" tabindex="0" data-tip="' + esc(hr(h) + ": " + x.temp + "°F, wind " + x.dir + " " + x.wind + " mph, " + x.rain + "% rain, " + x.sky + (x.src === "om" ? " (Open-Meteo)" : "") +
+          cells.push(x ? '<span class="gw-h g' + x.r.overall + (inBest ? " in" : "") + '" tabindex="0" data-why="' + esc(JSON.stringify(reasons(x))) + '" data-tip="' + esc(hr(h) + ": " + x.temp + "°F, wind " + x.dir + " " + x.wind + " mph, " + x.rain + "% rain, " + x.sky + (x.src === "om" ? " (Open-Meteo)" : "") +
             (hs ? " · on the course: " + hs.down + " downwind, " + hs.into + " into it, " + hs.across + " across" : "")) + '">' + x.temp + "°<small>" + (h % 12 || 12) + "</small></span>"
             : '<span class="gw-h none"></span>');
         }
@@ -493,11 +505,22 @@
     var b = e.target.closest("[data-course]");
     if (b) return pickCourse(b.dataset.course);
     var h = e.target.closest(".gw-h[data-tip], .gw-rain[data-tip]");
-    if (h) h.closest(".gw-day").querySelector(".gw-tip").textContent = h.dataset.tip;
+    if (h) showTip(h);
   });
+  // the hour's forecast, and under it why it's yellow or red (each reason in its color), or that it's good
+  function showTip(h) {
+    var box = h.closest(".gw-day").querySelector(".gw-tip");
+    box.textContent = h.dataset.tip;
+    if (!h.dataset.why) return;
+    var list = []; try { list = JSON.parse(h.dataset.why); } catch (e) {}
+    var ul = document.createElement("ul"); ul.className = "gw-why";
+    if (!list.length) list = [{ g: 2, t: "Good: 50–84°F, wind 10 mph or less, rain 20% or less" }];
+    list.forEach(function (x) { var li = document.createElement("li"), i = document.createElement("i"); i.className = "g" + x.g; li.appendChild(i); li.appendChild(document.createTextNode(x.t)); ul.appendChild(li); });
+    box.appendChild(ul);
+  }
   function tip(e) {
     var h = e.target.closest && e.target.closest(".gw-h[data-tip], .gw-rain[data-tip]");
-    if (h) h.closest(".gw-day").querySelector(".gw-tip").textContent = h.dataset.tip;
+    if (h) showTip(h);
   }
   root.addEventListener("mouseover", tip);
   root.addEventListener("focusin", tip);

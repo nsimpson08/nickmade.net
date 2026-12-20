@@ -3401,6 +3401,10 @@ img.developing { animation: develop 2.6s cubic-bezier(0.3, 0, 0.2, 1) both; }
 .gw-h.in { outline: 2px solid var(--accent); outline-offset: -2px; }
 .gw-h.none { background: transparent; }
 .gw-tip { grid-column: 2; min-height: 1.2em; font-size: 0.8rem; color: var(--muted); }
+.gw-why { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; color: var(--fg); }
+.gw-why li { position: relative; padding-left: 18px; }
+.gw-why i { position: absolute; left: 0; top: 0.3em; width: 10px; height: 10px; border-radius: 3px; }
+.gw-why i.g2 { background: color-mix(in srgb, var(--mint) 60%, transparent); } .gw-why i.g1 { background: color-mix(in srgb, var(--amber) 60%, transparent); } .gw-why i.g0 { background: color-mix(in srgb, var(--coral) 60%, transparent); }
 /* each day's rain (golf-weather.js rainLine): the day's chance and amount; "Forecasts disagree" in amber when they do */
 .gw-rain { grid-column: 2; font-size: 0.82rem; color: var(--muted); cursor: default; }
 .gw-rain b { font-weight: 500; color: #9fd3ff; }
