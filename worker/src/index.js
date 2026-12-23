@@ -1400,9 +1400,10 @@ async function spotifyTop(url, cors) {
 // One-time setup: a Spotify developer app (SPOTIFY_CLIENT_ID in wrangler.toml, SPOTIFY_CLIENT_SECRET as a
 // secret) with this Worker's /spotify/callback as a redirect URI, then tools/spotify_connect.py to sign in.
 // Scopes: currently playing and recently played (read-only), plus reading and editing private playlists for
-// Music's community playlist (music.js). Adding a scope means running tools/spotify_connect.py again.
+// Music's community playlist (music.js), and public playlists (what Spotify needs to remove a playlist from the
+// library, for the owner's own playlist cleanup). Adding a scope means running tools/spotify_connect.py again.
 
-const SPOTIFY_SCOPES = "user-read-currently-playing user-read-recently-played " + MUSIC_SCOPES;
+const SPOTIFY_SCOPES = "user-read-currently-playing user-read-recently-played playlist-modify-public " + MUSIC_SCOPES;
 
 // Must match a redirect URI in the Spotify app exactly. Set per environment (wrangler dev reports the live
 // hostname in request.url, so it can't be worked out from the request locally).
