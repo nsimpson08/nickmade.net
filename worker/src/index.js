@@ -1,4 +1,5 @@
 import { golfRoute } from "./golf.js";
+import { tooManyTries } from "./guard.js"; // (wrong owner passwords, limited)
 import { imdbSuggestions } from "./imdb.js";
 import { musicRoute, MUSIC_SCOPES } from "./music.js";
 import { votesRoute } from "./votes.js";
@@ -134,6 +135,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
 
     try {
+      if (await tooManyTries(request, env, isAdmin)) return json({ error: "Too many wrong passwords. Try again in 30 minutes." }, 429, cors);
       if (url.pathname === "/visit" || url.pathname === "/visit/end") return (await visitsRoute(request, url, env)) || json({ error: "Not found" }, 404, cors);
       if (url.pathname === "/search" && request.method === "GET") return await search(url, cors, ctx);
       if (url.pathname === "/xbox/recent" && request.method === "GET") return await xboxRecent(request, env, cors);
