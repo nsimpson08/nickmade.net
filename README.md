@@ -6,6 +6,7 @@ Personal site, served by GitHub Pages from the root of `main`. Plain HTML, no bu
 - The header on every page (Games, Movies, Music, Photography, Library | Play, Extras) is written into each page's HTML.
   In owner mode `assets/js/footer.js` puts "Owner mode · Log out" beside the NickMade wordmark (on Home, floating top
   left); `?logout` on any page signs out
+  Three wrong passwords from one address and the Worker refuses every one from there for 30 minutes (`worker/src/guard.js`).
 - `extras/`: the Extras page (Golf, Golf weather and the Scorecard; edit the HTML directly)
 - `play/`: the Play page (the games). The games themselves still live at `extras/golf-game/` and `extras/rapture/`,
   where their publish scripts put them; gameplay clips for the cards are in `play/wall/`
