@@ -36,6 +36,10 @@ window.GOLF = {
   },
   // From the X-Golf app's Game Played list (it doesn't show par)
   xgolf: [
+    { date: "2026-12-22", course: "Old Course at St. Andrews", score: 90 },
+    { date: "2026-12-16", course: "Hanbada New Course", score: 93 },
+    { date: "2026-12-08", course: "California Golf Links", score: 107 },
+    { date: "2026-12-08", course: "Aria Country Club", score: 98 },
     { date: "2026-09-22", course: "Aria Country Club", score: 90 },
     { date: "2026-09-22", course: "Aran Beach", score: 100 },
     { date: "2026-09-08", course: "Georgia Country Club", score: 87 },
@@ -48,13 +52,13 @@ window.GOLF = {
   ],
   // The X-Golf app's Stats screen, shown above the rounds (replaces the computed summary line)
   xgolfStats: {
-    headline: [["Handicap", "16.33"], ["Best 18-hole", "87"], ["Best 9-hole", "40"]],
+    headline: [["Handicap", "16.25"], ["Best 18-hole", "87"], ["Best 9-hole", "40"]],
     stats: [
-      ["Driving accuracy", "53.91%"], ["Avg. driving distance", "163.65 yd"],
-      ["Up & down 30 yds", "86.79%"], ["Up & down 50 yds", "81.98%"],
-      ["Putting inside 10 ft", "89.47%"], ["Putting inside 20 ft", "75.98%"],
-      ["Longest putt", "24.61 ft"], ["Three putt", "3.66%"],
-      ["Avg. putts per hole", "1.69"], ["Avg. putts per round", "30.33"]
+      ["Driving accuracy", "55.08%"], ["Avg. driving distance", "172.87 yd"],
+      ["Up & down 30 yds", "43.12%"], ["Up & down 50 yds", "29.73%"],
+      ["Putting inside 10 ft", "88.69%"], ["Putting inside 20 ft", "74.33%"],
+      ["Longest putt", "26.49 ft"], ["Three putt", "6.84%"],
+      ["Avg. putts per hole", "1.70"], ["Avg. putts per round", "30.54"]
     ]
   },
   // Real-course rounds come from the Scorecard (extras/scorecard/) on their own: the Golf page's "On the course"
