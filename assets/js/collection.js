@@ -92,7 +92,9 @@
       (KIND === "games" || KIND === "books" ? '<button type="button" class="coll-sort coll-caps" aria-pressed="true" title="' + (KIND === "books" ? "Show or hide the title and author under each book" : "Show or hide the names and numbers under each game") + '">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="2" rx="1"/><rect x="2" y="7" width="12" height="2" rx="1"/><rect x="2" y="11" width="8" height="2" rx="1"/></svg>Details</button>' : "") +
       // books: Nick's Picks only (Nick, 2026-11-04), shown once a book is one
-      (KIND === "books" ? '<button type="button" class="coll-sort coll-caps coll-pick-f coll-book-pick" aria-pressed="false" hidden><span class="star" aria-hidden="true">★</span>Nick’s Picks</button>' : "") +
+      (KIND === "books" ? '<button type="button" class="coll-sort coll-caps coll-pick-f coll-book-pick" aria-pressed="false" hidden><span class="star" aria-hidden="true">★</span>Nick’s Picks</button>' +
+        // books he's read (reading.js; Nick, 2026-12-24), shown once one is
+        '<button type="button" class="coll-sort coll-caps coll-pick-f coll-read-f" aria-pressed="false" hidden><span aria-hidden="true">📚</span>Read</button>' : "") +
       '<button type="button" class="pill-btn coll-add-btn" hidden><span aria-hidden="true">+</span> ' + esc(CFG.add) + "</button>" +
     "</div>" +
     // games: filters that all apply at once (Nick, 2026-10-29: "2-5 players, but best for 2, with low complexity, and the
@@ -121,6 +123,8 @@
   if (genresEl) genresEl.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { shelf = b.dataset.g === shelf ? "" : b.dataset.g; render(); } });
   var capsBtn = root.querySelector(".coll-caps:not(.coll-pick-f)");
   var bookPickF = root.querySelector(".coll-book-pick");
+  var readF = root.querySelector(".coll-read-f");
+  if (readF) readF.addEventListener("click", function () { rdShow.read = rdShow.read ? 0 : 1; readF.setAttribute("aria-pressed", String(!!rdShow.read)); render(); });
   if (bookPickF) bookPickF.addEventListener("click", function () { F.pick = F.pick ? 0 : 1; bookPickF.setAttribute("aria-pressed", String(!!F.pick)); render(); });
   if (capsBtn) {
     var caps = true, capsKey = KIND === "games" ? "nm-coll-caps" : "nm-coll-caps-" + KIND; // (each library its own)
@@ -161,6 +165,7 @@
     if (lo) list = list.filter(function (d) { var r = playerRange(d); return r && r[0] <= lo && r[1] >= hi; });
     if (F.bestWith) list = list.filter(function (d) { var b = bestOf(d); return F.bestWith === 8 ? b.some(function (n) { return n >= 8; }) : b.indexOf(F.bestWith) >= 0; });
     if (F.pick) list = list.filter(function (d) { return d.pick; });
+    if (KIND === "books" && rdShow.read) list = list.filter(function (d) { return readsOf(d.id).some(function (r) { return r.done; }); });
     if (F.unopened) list = list.filter(function (d) { return d.unopened; });
     if (F.rating) list = list.filter(function (d) { return d.rating && d.rating >= F.rating; });
     // numbers sort as fixed-width text; unknowns last; ratings highest first
@@ -203,11 +208,12 @@
       m.hidden = !filtering();
       m.querySelector(".n").textContent = list.length + (list.length === 1 ? " game matches" : " games match");
     }
-    if (!list.length) { shelves.innerHTML = '<p class="coll-empty">Nothing matches that.</p>'; return; }
+    var extra = KIND === "books" && rdShow.read ? offShelfRead() : "";
+    if (!list.length) { shelves.innerHTML = extra || '<p class="coll-empty">Nothing matches that.</p>'; return; }
     var look = CFG.look;
     shelves.className = "coll-shelves coll-" + look + (capsBtn && capsBtn.getAttribute("aria-pressed") === "false" ? " no-caps" : "");
     if (look === "sleeves") shelves.innerHTML = sleeves(list);
-    else { shelves.innerHTML = '<div class="coll-row">' + list.map(box).join("") + "</div>"; fitPicks(); }
+    else { shelves.innerHTML = '<div class="coll-row">' + list.map(box).join("") + "</div>" + extra; fitPicks(); }
   }
   // records: MusicBrainz's detailed genres ("cool jazz", "post-britpop", "alternative r&b") grouped into a few broad
   // shelves for the genre buttons; a record can be on several (Purple Rain: Rock, Pop, R&B & Soul). Grouped here, as
@@ -386,6 +392,7 @@
       // a game's name under its box (Nick, 2026-10-29), with its BGG rank (or best player count) in front when sorted by it
       (KIND === "games" ? '<span class="game-title">' + (sortBy === "rank" && d.rank ? '<b>#' + d.rank.toLocaleString("en-US") + "</b> " : sortBy === "best" && d.best ? "<b>Best " + esc(d.best) + "</b> " : "") + esc(d.title) + "</span>" + gameCap(d) : "") +
       // a book's title and author under its cover, as under the records (Nick, 2026-11-04)
+      (KIND === "books" && nowOf(d.id) ? '<span class="book-reading" aria-label="Reading now">📖 Reading</span>' : "") +
       (KIND === "books" ? '<span class="book-cap"><b>' + esc(d.title) + "</b><span>" + esc(String(d.creator || "").split(",")[0]) + "</span></span>" : "") + "</button>";
   }
   // each Nick's Pick ribbon's frame over the box art as drawn: object-fit contain, at the bottom centre of its square
@@ -497,7 +504,8 @@
     var pl = e.target.closest(".shelf-play");
     if (pl) { wakeAudio(); flyToDeck(pl.dataset.id, pl.closest(".rec-slot")); return; }
     var b = e.target.closest(".coll-item");
-    if (b) openItem(b.dataset.id);
+    if (b && b.dataset.read) openRead(b.dataset.read);
+    else if (b) openItem(b.dataset.id);
   });
   listen("keydown", function (e) {
     if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("coll-disc")) { e.preventDefault(); e.target.click(); }
@@ -547,6 +555,7 @@
           (KIND === "games" ? gameStats(d) : "") +
           (d.edition ? '<p class="lib-disc">' + esc(d.edition) + "</p>" : "") +
           (d.note ? '<p class="coll-note">' + esc(d.note) + "</p>" : "") +
+          (KIND === "books" ? readHtml(d) : "") +
           // (each paragraph its own <p>, like the Movie Library's cases: Nick, 2026-11-04, the long book and game summaries)
           (d.about ? '<div class="lib-about-box"><div class="lib-about-text">' + String(KIND === "books" ? cleanAbout(d.about) : d.about).split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean)
             .map(function (p) { return '<p class="lib-about">' + esc(p) + "</p>"; }).join("") + "</div>" +
@@ -1775,6 +1784,7 @@
     document.dispatchEvent(new Event("nm-owner")); // "Owner mode · Log out" by the wordmark (footer.js)
     root.querySelector(".coll-add-btn").hidden = false;
     render();
+    if (KIND === "books" && R) loadReading(); // (with the days, now he's signed in)
   }
   function login() {
     var d = document.createElement("dialog");
@@ -2102,10 +2112,163 @@
     im.src = /^https:/.test(d.cover) ? API + "/img?u=" + encodeURIComponent(d.cover) : d.cover;
   }
 
+
+  // ---------- reading (books; Nick, 2026-12-24: "track when I start and when I finish a book") ----------
+  // The Worker's GET /reading (worker/src/reading.js): what he's reading now and what he's read, with stars and a short
+  // review; the days only in owner mode. On a book's card: Start reading, then Finished (stars, review) or Stopped; a
+  // reread is another read. A book not on the shelf (borrowed, Kindle, an audiobook) is read from "Reading now".
+  var R = { now: [], read: [], stopped: [] }, rdEl = null, rdShow = { read: 0 };
+  function rdApi(path, method, body) {
+    return fetch(API + "/reading" + path, { method: method || "GET", headers: authHeaders(body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "That didn't save. Try again."); return j; }); });
+  }
+  function loadReading() {
+    if (KIND !== "books") return Promise.resolve();
+    return rdApi("").then(function (d) { R = { now: d.now || [], read: d.read || [], stopped: d.stopped || [] }; drawReading(); render(); }).catch(function () {});
+  }
+  function readsOf(id) { return R.now.concat(R.read, R.stopped).filter(function (r) { return r.book === id; }); }
+  function nowOf(id) { return R.now.filter(function (r) { return r.book === id; })[0]; }
+  function rdDay(ymd, year) { return ymd ? new Date(ymd + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: year ? "numeric" : undefined }) : ""; }
+  function rdToday() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date()); }
+  function rdDays(a, b) { return Math.round((Date.parse((b || rdToday()) + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5) + 1; }
+  function rdStars(n) { return n ? "★".repeat(Math.floor(n)) + (n % 1 ? "½" : "") : ""; }
+  function rdCover(r) { return { title: r.title, cover: r.cover }; }
+  // the shelf above the books: what he's reading now
+  function drawReading() {
+    if (!rdEl) { rdEl = document.createElement("section"); rdEl.className = "coll-reading"; rdEl.setAttribute("aria-label", "Reading now"); shelves.parentNode.insertBefore(rdEl, shelves); rdEl.addEventListener("click", function (e) { var b = e.target.closest("[data-read]"); if (b) openRead(b.dataset.read); if (e.target.closest(".rd-other")) rdOther(); }); }
+    rdEl.hidden = !R.now.length && !ADMIN;
+    rdEl.innerHTML = '<h2 class="rd-h">Reading now</h2>' + (R.now.length ? '<div class="rd-row">' + R.now.map(function (r) {
+      return '<button type="button" class="rd-book" data-read="' + esc(r.id) + '" aria-label="' + esc(r.title) + '">' + (r.cover ? '<img class="art" src="' + esc(pic(r.cover)) + '"' + imgAttrs(r.cover) + ' alt="" loading="lazy">' : '<span class="art blank">' + esc(r.title) + "</span>") +
+        '<span class="rd-cap"><b>' + esc(r.title) + "</b><span>" + esc(r.creator) + "</span>" + (r.started ? "<small>Day " + rdDays(r.started) + (r.pages ? " · " + r.pages + " pages" : "") + "</small>" : "") + "</span></button>";
+    }).join("") + "</div>" : '<p class="rd-none">Nothing right now. Open a book and tap Start reading.</p>') +
+      (ADMIN ? '<p class="rd-more"><button type="button" class="pill-btn rd-other">+ A book not on the shelf</button></p>' : "");
+    var f = root.querySelector(".coll-read-f");
+    if (f) { f.hidden = !R.read.length; if (!R.read.length && rdShow.read) { rdShow.read = 0; f.setAttribute("aria-pressed", "false"); } }
+  }
+  // the card's reading part: public, whether it's being read and each time it was finished (stars, review); in owner mode
+  // the days, each with Edit, and the buttons
+  function readHtml(d, reads) {
+    var l = (reads || readsOf(d.id)).slice().sort(function (a, b) { return (b.started || "").localeCompare(a.started || ""); }), now = l.filter(function (r) { return !r.done && !r.stopped; })[0], done = l.filter(function (r) { return r.done; });
+    var h = "";
+    if (now) h += '<p class="rd-state">📖 Reading now' + (now.started ? " · day " + rdDays(now.started) + ", since " + rdDay(now.started) : "") + "</p>";
+    if (done.length) h += '<p class="rd-state">📚 Read' + (done.length > 1 ? " " + done.length + " times" : "") + "</p>" + done.map(function (r) {
+      return (r.rating || r.review ? '<p class="rd-review">' + (r.rating ? '<span class="rd-stars" aria-label="' + r.rating + ' stars">' + rdStars(r.rating) + "</span> " : "") + (r.review ? "<q>" + esc(r.review) + "</q>" : "") + "</p>" : "");
+    }).join("");
+    if (!ADMIN) return h ? '<section class="rd-card">' + h + "</section>" : "";
+    h += l.map(function (r) {
+      var span = r.finished ? rdDays(r.started, r.finished) : 0;
+      return '<p class="rd-line" data-rd="' + esc(r.id) + '">' + rdDay(r.started, true) + (r.finished ? " to " + rdDay(r.finished, true) + " · " + span + (span === 1 ? " day" : " days") : r.stoppedOn ? " · stopped " + rdDay(r.stoppedOn, true) : " · still reading") +
+        ' <button type="button" class="rd-link" data-rda="edit">Edit</button></p>' + rdForm(r, "edit");
+    }).join("");
+    h += '<p class="rd-btns">' + (now ? '<button type="button" class="pill-btn rd-go" data-rda="finish" data-rd="' + esc(now.id) + '">📚 Finished</button> <button type="button" class="rd-link" data-rda="stop" data-rd="' + esc(now.id) + '">Stopped reading it</button>'
+      : '<button type="button" class="pill-btn rd-go" data-rda="start">📖 ' + (done.length || l.length ? "Read it again" : "Start reading") + "</button>") + "</p>" +
+      (now ? rdForm(now, "finish") : rdForm(d.off ? { again: l[0].id } : { book: d.id }, "start"));
+    return '<section class="rd-card">' + h + "</section>";
+  }
+  function rdForm(r, kind) {
+    var opts = function (v) { return '<option value="">No stars</option>' + [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(function (n) { return '<option value="' + n + '"' + (+v === n ? " selected" : "") + ">" + rdStars(n) + " (" + n + ")</option>"; }).join(""); };
+    var date = function (name, label, v) { return "<label>" + label + '<input type="date" name="' + name + '" max="' + rdToday() + '" value="' + esc(v || "") + '"></label>'; };
+    var body = kind === "start" ? date("started", "Started", rdToday())
+      : kind === "finish" ? date("finished", "Finished", rdToday()) + "<label>Stars<select name=\"rating\">" + opts(r.rating) + '</select></label><label class="rd-wide">Review <small>(shown on its card, up to 280)</small><textarea name="review" rows="2" maxlength="280">' + esc(r.review || "") + "</textarea></label>"
+      : date("started", "Started", r.started) + (r.finished ? date("finished", "Finished", r.finished) + "<label>Stars<select name=\"rating\">" + opts(r.rating) + '</select></label><label class="rd-wide">Review<textarea name="review" rows="2" maxlength="280">' + esc(r.review || "") + "</textarea></label>" : r.stoppedOn ? date("stopped", "Stopped", r.stoppedOn) : "");
+    return '<form class="rd-form" data-kind="' + kind + '"' + (r.id ? ' data-rd="' + esc(r.id) + '"' : "") + (r.book ? ' data-book="' + esc(r.book) + '"' : "") + (r.again ? ' data-again="' + esc(r.again) + '"' : "") + ' hidden>' + body +
+      '<p class="rd-btns"><button type="submit" class="pill-btn">Save</button> <button type="button" class="rd-link" data-rda="cancel">Cancel</button>' + (kind === "edit" ? ' <button type="button" class="rd-link rd-del" data-rda="delete" data-rd="' + esc(r.id) + '">Delete this read</button>' : "") + ' <span class="coll-msg"></span></p></form>';
+  }
+  function rdAgain(x) {
+    return loadReading().then(function () {
+      if (!dialog.open || !x) return;
+      if (x.book) return openItem(x.book);
+      var same = R.now.concat(R.read, R.stopped).filter(function (y) { return !y.book && (x.ref ? y.ref === x.ref : y.title.toLowerCase() === x.title.toLowerCase()); })[0];
+      if (same) openRead(same.id); else dialog.close();
+    });
+  }
+  listen("click", function (e) {
+    var b = e.target.closest("[data-rda]");
+    if (!b || !ADMIN) return;
+    var a = b.dataset.rda, card = b.closest(".rd-card");
+    if (a === "cancel") { b.closest("form").hidden = true; return; }
+    if (a === "edit") { var f = b.closest(".rd-line").nextElementSibling; f.hidden = !f.hidden; return; }
+    if (a === "start" || a === "finish") { var g = card.querySelector('.rd-form[data-kind="' + a + '"]'); g.hidden = !g.hidden; if (!g.hidden) g.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    var r = R.now.concat(R.read, R.stopped).filter(function (x) { return x.id === b.dataset.rd; })[0];
+    if (!r) return;
+    if (a === "stop" && !confirm("Stopped reading " + r.title + "? It leaves Reading now; you can start it again any time.")) return;
+    if (a === "delete" && !confirm("Delete this read of " + r.title + "?")) return;
+    b.disabled = true;
+    (a === "stop" ? rdApi("/" + r.id, "PATCH", { stopped: rdToday() }) : rdApi("/" + r.id, "DELETE")).then(function () { return rdAgain(r); }, function (er) { b.disabled = false; alert(er.message); });
+  });
+  listen("submit", function (e) {
+    var f = e.target.closest(".rd-form");
+    if (!f) return;
+    e.preventDefault();
+    var v = function (n) { return f.elements[n] ? f.elements[n].value : undefined; }, msg = f.querySelector(".coll-msg"), kind = f.dataset.kind, body = {};
+    var was = f.dataset.again && R.now.concat(R.read, R.stopped).filter(function (x) { return x.id === f.dataset.again; })[0];
+    if (kind === "start") body = was ? { ref: was.ref, title: was.title, creator: was.creator, cover: was.cover, pages: was.pages, started: v("started") || undefined } : { book: f.dataset.book, started: v("started") || undefined };
+    else { ["started", "finished", "stopped"].forEach(function (k) { if (v(k) !== undefined) body[k] = v(k) || null; }); if (v("rating") !== undefined) body.rating = v("rating") || null; if (v("review") !== undefined) body.review = v("review"); if (kind === "finish" && !body.finished) body.finished = rdToday(); }
+    msg.textContent = "Saving…";
+    var r = R.now.concat(R.read, R.stopped).filter(function (x) { return x.id === f.dataset.rd; })[0];
+    (kind === "start" ? rdApi("", "POST", body) : rdApi("/" + f.dataset.rd, "PATCH", body)).then(function (j) { return rdAgain(j.read || r); }, function (er) { msg.textContent = er.message; });
+  });
+  // a read's card: a book on the shelf opens its own; one that isn't, a small card of its own
+  function openRead(id, keep) {
+    var r = R.now.concat(R.read, R.stopped).filter(function (x) { return x.id === id; })[0];
+    if (!r) { if (keep && dialog.open) dialog.close(); return; }
+    if (r.book && items.some(function (x) { return x.id === r.book; })) return openItem(r.book);
+    var d = { id: "read:" + r.id, title: r.title, creator: r.creator, cover: r.cover, off: true };
+    // (every read of it: the same book on Open Library, or the same title)
+    var all = R.now.concat(R.read, R.stopped).filter(function (x) { return !x.book && (r.ref ? x.ref === r.ref : x.title.toLowerCase() === r.title.toLowerCase()); });
+    var html = readHtml(d, all);
+    dialog.innerHTML = '<div class="lib-back"><button type="button" class="close" aria-label="Close">&times;</button><div class="lib-front">' + front(d) + '</div><div class="lib-info"><h2>' + esc(r.title) + "</h2>" +
+      (r.creator ? '<p class="coll-creator">' + esc(r.creator) + "</p>" : "") + '<p class="lib-facts">' + [r.pages ? r.pages + " pages" : "", "Not on the shelf"].filter(Boolean).join(" · ") + "</p>" + html + "</div></div>";
+    if (!dialog.open) dialog.showModal();
+    dialog.dataset.item = d.id;
+    dialog.classList.remove("open", "settled"); void dialog.offsetWidth; dialog.classList.add("open", "settled");
+  }
+  // reading a book that isn't on the shelf: found on Open Library (the add dialog's search), or just its title
+  function rdOther() {
+    var dl = document.createElement("dialog");
+    dl.className = "queue-dialog rd-dialog";
+    dl.innerHTML = '<form novalidate><h2>A book not on the shelf</h2><p class="hint">Borrowed, on a Kindle, an audiobook: it’s tracked like the rest, but not added to the library.</p>' +
+      '<label for="rd-q">Title or author</label><input id="rd-q" type="search" autocomplete="off"><div class="rd-found" role="listbox"></div>' +
+      '<label for="rd-day">Started</label><input id="rd-day" type="date" max="' + rdToday() + '" value="' + rdToday() + '"><p class="error" role="alert"></p>' +
+      '<p class="rd-btns"><button type="button" class="pill-btn rd-plain" hidden></button> <button type="button" class="rd-link" value="x">Cancel</button></p></form>';
+    document.body.appendChild(dl);
+    var q = dl.querySelector("#rd-q"), found = dl.querySelector(".rd-found"), err = dl.querySelector(".error"), plain = dl.querySelector(".rd-plain"), t = 0, last = [];
+    dl.addEventListener("close", function () { dl.remove(); });
+    var go = function (b) {
+      err.textContent = "Saving…";
+      rdApi("", "POST", Object.assign({ started: dl.querySelector("#rd-day").value || undefined }, b)).then(function () { dl.close(); loadReading(); }, function (er) { err.textContent = er.message; });
+    };
+    q.addEventListener("input", function () {
+      clearTimeout(t);
+      var s = q.value.trim(); plain.hidden = !s; plain.textContent = "Just “" + s.slice(0, 40) + "”, no cover";
+      if (s.length < 3) { found.innerHTML = ""; return; }
+      t = setTimeout(function () {
+        fetch(API + "/collection/books/search?q=" + encodeURIComponent(s), { headers: authHeaders() }).then(function (r) { return r.json(); }).then(function (j) {
+          if (q.value.trim() !== s) return;
+          last = j.results || [];
+          found.innerHTML = last.slice(0, 8).map(function (b, i) { return '<button type="button" class="rd-pick" data-i="' + i + '">' + (b.cover ? '<img src="' + esc(pic(b.cover)) + '" alt="" crossorigin="anonymous">' : '<span class="art blank"></span>') + "<span><b>" + esc(b.title) + "</b>" + esc([b.creator, b.year, b.note].filter(Boolean).join(" · ")) + "</span></button>"; }).join("") || '<p class="hint">Nothing found. Use the button below to track it by its title.</p>';
+        }).catch(function () { found.innerHTML = '<p class="hint">Open Library isn’t answering. Try again, or track it by its title.</p>'; });
+      }, 350);
+    });
+    found.addEventListener("click", function (e) { var b = e.target.closest(".rd-pick"); if (!b) return; var x = last[+b.dataset.i]; go({ ref: x.id, title: x.title, creator: x.creator, cover: x.cover, pages: (/(\d+) pages/.exec(x.note || "") || [])[1] }); });
+    plain.addEventListener("click", function () { go({ title: q.value.trim() }); });
+    dl.querySelector('[value="x"]').addEventListener("click", function () { dl.close(); });
+    dl.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); });
+    dl.showModal(); q.focus();
+  }
+  // the Read filter's books that aren't on the shelf, after the shelf's
+  function offShelfRead() {
+    var seen = {}, l = R.read.filter(function (r) { var k = r.title.toLowerCase(); if (r.book || seen[k] || (query && norm(r.title + " " + r.creator).indexOf(query) < 0)) return false; seen[k] = 1; return true; });
+    return l.length ? '<h3 class="rd-h rd-sub">Read, not on the shelf</h3><div class="coll-row">' + l.map(function (r) {
+      return '<button type="button" class="coll-item book-cover" data-read="' + esc(r.id) + '" aria-label="' + esc(r.title) + '">' + (r.cover ? '<img class="art" src="' + esc(pic(r.cover)) + '"' + imgAttrs(r.cover) + ' alt="" loading="lazy">' : '<span class="art blank">' + esc(r.title) + "</span>") +
+        '<span class="book-cap"><b>' + esc(r.title) + "</b><span>" + esc(r.creator) + "</span></span></button>";
+    }).join("") + "</div>" : "";
+  }
+
   // ---------- go ----------
   var listReady = fetch(API + "/collection/" + KIND, { headers: authHeaders() }) // (signed in: with the owner's own marks, like Unopened) // (not "ready": that's the add dialog's button switch)
     .then(function (r) { return r.json(); })
-    .then(function (d) { items = d.items || []; render(); if (ADMIN) makeThumbs(); if (KIND === "vinyl") makeDeck(); return items; })
+    .then(function (d) { items = d.items || []; render(); if (ADMIN) makeThumbs(); if (KIND === "vinyl") makeDeck(); loadReading(); return items; })
     .catch(function () { shelves.innerHTML = '<p class="coll-empty">Couldn’t load the ' + esc(CFG.plural) + " right now.</p>"; return []; });
 
   // For the poster wall (wall.js, Library mode, like the Movie Library's): every cover, once the list is in; a
@@ -2124,6 +2287,7 @@
     open: openItem,
   };
   render();
+  if (KIND === "books" && location.hash === "#reading") listReady.then(function () { setTimeout(function () { if (rdEl) rdEl.scrollIntoView({ block: "start" }); }, 300); });
   if (ADMIN) ownerBar();
   else if (params.has("admin")) login();
 })();

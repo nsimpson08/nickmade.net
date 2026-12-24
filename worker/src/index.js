@@ -5,6 +5,7 @@ import { musicRoute, MUSIC_SCOPES } from "./music.js";
 import { votesRoute } from "./votes.js";
 import { libraryRoute } from "./library.js";
 import { collectionsRoute } from "./collections.js";
+import { readingRoute } from "./reading.js";
 import { photosRoute } from "./photos.js";
 import { wishlistRoute } from "./wishlist.js";
 import { fansRoute, post as fansPost, fansTick } from "./fans.js";
@@ -49,6 +50,7 @@ import { recordSteam, steamView, STEAM_KEY, SteamError } from "./steam.js";
 //                               (or refreshes their Xbox stats if already there), poster from PosterSpy or the Xbox store
 //   GET    /fans/...            "Get notified": visitors sign up for notifications when Nick posts (see fans.js)
 //   GET    /library ...         Movies > Library: discs Nick adds on the site (see library.js)
+//   GET    /reading             books Nick is reading and has read; POST/PATCH/DELETE in owner mode (see reading.js)
 //   GET    /collection/...      Library: vinyl, books and board games Nick adds on the site (see collections.js)
 //   GET    /photos ...          Photography: photos Nick adds on the site, stored in R2 (see photos.js)
 //   GET    /spotify/top?playlist=<id>  the first song on a public Spotify playlist (home page "Lately" strip)
@@ -219,6 +221,7 @@ export default {
         const res = await libraryRoute(request, url, env, cors, { json, isAdmin });
         if (res) return res;
       }
+      if (url.pathname === "/reading" || url.pathname.startsWith("/reading/")) return await readingRoute(request, url, env, cors, { json, isAdmin }); // books started and finished (reading.js)
       if (url.pathname.startsWith("/collection/")) { // Library (collections.js)
         const res = await collectionsRoute(request, url, env, cors, { json, isAdmin, spotifyToken, spotifyUser: spotifyAccess }); // (spotifyUser: the connected account, for reading a playlist's songs)
         if (res) return res;

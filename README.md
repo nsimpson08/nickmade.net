@@ -60,6 +60,9 @@ Personal site, served by GitHub Pages from the root of `main`. Plain HTML, no bu
   and the wall draws at once from the last visit's pictures. The vinyl, book and board game
   shelves (`library/vinyl/`, `books/`, `board-games/`) are all drawn by `assets/js/collection.js` and kept by the
   Worker (`worker/src/collections.js`, KV `collection:<kind>`), added in owner mode by search or barcode/ISBN:
+  Books also track reading (2026-12-24, `worker/src/reading.js`, KV `reading`): on a book's card in owner mode, Start reading,
+  Finished (stars, a short review) or Stopped; rereads; books not on the shelf from "Reading now". Visitors see Reading now,
+  the Read filter, stars and reviews, never the days. The Home page's Lately strip shows the book being read.
   records from MusicBrainz (track list, running time, genres grouped into broad shelves, a Wikipedia summary, the
   sleeve's back from the Cover Art Archive or Discogs, picked when adding or later on the card, and a Spotify player
   for the album under its About, found through MusicBrainz's link or a Spotify search, with a play button on each

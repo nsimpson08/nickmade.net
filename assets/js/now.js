@@ -1,6 +1,6 @@
 // Home page "Lately" strip: the newest game from Games' Recently Played, the newest movie from Movies'
 // Recently Watched (with its rating), what's playing on Nick's Spotify (or his last played song), and his newest golf
-// round from any source on the Golf page (score, to-par when known, course). Without
+// round from any source on the Golf page (score, to-par when known, course), and the book he's reading. Without
 // Spotify it falls back to the top song on Music's Lately playlist, then that playlist's name.
 // Updates itself as those lists change.
 // A spinner shows while they load; parts that can't load are left out, and if none load, the strip hides.
@@ -173,6 +173,8 @@
   var sources = [
     [API ? newest("games") : null, function (g) { return part("games", "/games/#recently-played", "playing", g.title, stars(g.rating), ago(g.date)); }],
     [API ? newest("movies") : null, function (mv) { return part("movies", "/movies/#recently-watched", "watched", mv.title, stars(mv.rating), ago(mv.date)); }],
+    // the book he's reading now (worker reading.js; Nick, 2026-12-24)
+    [getJson("/reading").then(function (d) { return d && d.now && d.now[0]; }), function (b) { return part("books", "/library/books/#reading", "reading", b.title, b.creator ? "by " + b.creator : "", ""); }],
     [listening(), music],
     [latestRound(), golf],
   ];

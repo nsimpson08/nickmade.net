@@ -4121,3 +4121,40 @@ img.developing { animation: develop 2.6s cubic-bezier(0.3, 0, 0.2, 1) both; }
 .deck.off .deck-start { opacity: 0.35; cursor: not-allowed; }
 .deck.off .deck-platter { cursor: default; }
 .coll-deck-off { display: inline-block; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 0.85rem; color: var(--fg); }
+
+/* ---- Books: reading (2026-12-24; collection.js, worker reading.js) ---- */
+.coll-reading { margin: 0 0 34px; }
+.rd-h { margin: 0 0 14px; font-family: var(--display); font-weight: 600; font-size: 1.1rem; letter-spacing: -0.02em; }
+.rd-h.rd-sub { margin-top: 40px; }
+.rd-row { display: flex; gap: 18px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; }
+.rd-book { flex: 0 0 140px; display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; }
+.rd-book .art { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 2px 6px 6px 2px; box-shadow: inset 4px 0 0 rgba(0,0,0,.2), 0 12px 24px rgba(0,0,0,.5); transition: transform .2s; }
+.rd-book .art.blank, .coll-item .art.blank { display: flex; align-items: center; justify-content: center; padding: 10px; background: #1a1a20; color: var(--muted); font-size: .8rem; text-align: center; }
+.rd-book:hover .art, .rd-book:focus-visible .art { transform: translateY(-6px); }
+.rd-cap { display: grid; gap: 2px; min-width: 0; font-size: .78rem; color: var(--muted); }
+.rd-cap b { color: var(--fg); font-weight: 500; font-size: .86rem; }
+.rd-cap b, .rd-cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-cap small { color: var(--accent); font-size: .76rem; }
+.rd-none { margin: 0; color: var(--muted); font-size: .9rem; }
+.rd-more { margin: 12px 0 0; }
+.book-reading { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.78); color: #fff; font-size: .72rem; font-weight: 500; pointer-events: none; }
+.rd-card { margin: 16px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.rd-state { margin: 0 0 6px; font-weight: 500; }
+.rd-review { margin: 4px 0 8px; color: var(--muted); font-size: .92rem; }
+.rd-stars { color: var(--amber); letter-spacing: .05em; }
+.rd-review q { font-style: italic; }
+.rd-line { margin: 8px 0 0; font-size: .86rem; color: var(--muted); }
+.rd-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 12px 0 0; }
+.rd-link { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .85rem; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.rd-link.rd-del { color: #ff8a8a; }
+.rd-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 12px 0 0; }
+.rd-form[hidden] { display: none; }
+.rd-form label { display: grid; gap: 5px; font-size: .8rem; color: var(--muted); }
+.rd-form .rd-wide, .rd-form .rd-btns { grid-column: 1 / -1; }
+.rd-form input, .rd-form select, .rd-form textarea { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #000; color: var(--fg); font: inherit; font-size: .95rem; color-scheme: dark; }
+.rd-dialog .rd-found { display: grid; gap: 8px; margin: 10px 0 14px; max-height: 46vh; overflow: auto; }
+.rd-pick { display: flex; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
+.rd-pick:hover, .rd-pick:focus-visible { border-color: var(--accent); }
+.rd-pick img, .rd-pick .art { flex: none; width: 40px; height: 60px; object-fit: cover; border-radius: 2px 4px 4px 2px; background: #1a1a20; }
+.rd-pick b { display: block; color: var(--fg); font-weight: 500; font-size: .9rem; }
+@media (max-width: 640px) { .rd-book { flex-basis: 104px; } .rd-form { grid-template-columns: 1fr; } }
